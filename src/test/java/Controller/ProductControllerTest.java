@@ -1,0 +1,83 @@
+package Controller;
+
+
+import ie.atu.cicd1catalogservice.Controller.ProductController;
+import ie.atu.cicd1catalogservice.Model.Category;
+import ie.atu.cicd1catalogservice.Model.Product;
+import ie.atu.cicd1catalogservice.Service.ProductService;
+import ie.atu.cicd1catalogservice.dto.CreateProductRequest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.*;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import java.math.BigDecimal;
+import java.util.List;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@ContextConfiguration(classes ={ProductController.class})
+@WebMvcTest(ProductController.class)
+class ProductControllerTest {
+    @Autowired
+    private MockMvc mockMvc;
+    @MockitoBean
+    private ProductService productService;
+    @Test
+    void returnsProductsAsJson() throws Exception {
+        BigDecimal price = new BigDecimal("100");
+        Product laptop = new Product();
+        laptop.setName("Laptop");
+        laptop.setPrice(new BigDecimal("799.99"));
+        when(productService.findByMinPrice(price))
+                .thenReturn(List.of(laptop));
+        mockMvc.perform(get("/products/min-price").param("price", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Laptop"));
+        verify(productService).findByMinPrice(price);
+    }
+    @Test
+    void  missingPriceReturnsBadRequest() throws Exception {
+
+
+        mockMvc.perform(get("/products/min-price").param("price", ""))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(productService);
+    }
+    @Test
+    void returnsProductsByCategory() throws Exception {
+        Product laptop = new Product();
+        laptop.setName("Laptop");
+        laptop.setCategory(new Category(1L,"Computers"));
+        when(productService.findbyCategoryName("Computers"))
+                .thenReturn(List.of(laptop));
+        mockMvc.perform(get("/products/by-category").param("name", "Computers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Laptop"));
+        verify(productService).findbyCategoryName("Computers");
+    }
+
+    @Test
+    void createsProductReturnsCreated () throws Exception {
+        CreateProductRequest request = new CreateProductRequest(
+                "Keyboard", new BigDecimal("79.99"), 2L);
+        Product keyboard = new Product();
+        keyboard.setName("Keyboard");
+        keyboard.setPrice(new BigDecimal("79.99"));
+        keyboard.setCategory(new Category(2L, "Accessories"));
+        when(productService.createProduct(request)).thenReturn(keyboard);
+        mockMvc.perform(post("/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+{"name":"Keyboard", "price":79.99, "categoryId":2}
+"""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Keyboard"))
+                .andExpect(jsonPath("$.category.name").value("Accessories"));
+        verify(productService).createProduct(request);
+    }
+}
+
